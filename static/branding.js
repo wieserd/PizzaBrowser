@@ -40,7 +40,7 @@
 
     const brandName = document.getElementById("brand-name");
     if (brandName) {
-      const baseName = appearance.site_name || "FreeInternetSearchEngine";
+      const baseName = appearance.site_name || "Pizza Browser";
       brandName.textContent = isAdminPage ? `${baseName} Admin` : baseName;
     }
 

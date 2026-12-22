@@ -61,6 +61,11 @@ class PolicyUpdateRequest(BaseModel):
     allowlist_only_mode: bool | None = None
     enable_onion: bool | None = None
     tor_socks_proxy: str | None = None
+    ai_provider: Literal["none", "gemini", "claude", "ollama"] | None = None
+    gemini_api_key: str | None = None
+    anthropic_api_key: str | None = None
+    ollama_url: str | None = None
+    ollama_model: str | None = None
     default_search_mode: Literal["hybrid", "local_only", "web_only", "academic"] | None = None
     force_local_only: bool | None = None
     active_provider: Literal[
@@ -225,8 +230,16 @@ def _sanitize_policy_for_admin(policy: dict, settings: AppSettings) -> dict:
     copy["brave_configured"] = bool(brave_effective)
     copy["mojeek_configured"] = bool(mojeek_effective)
     copy["searxng_url"] = searxng_effective
+    gemini_val = str(policy.get("gemini_api_key") or "")
+    claude_val = str(policy.get("anthropic_api_key") or "")
+    copy["gemini_api_key_masked"] = _mask_secret(gemini_val)
+    copy["anthropic_api_key_masked"] = _mask_secret(claude_val)
+    copy["gemini_configured"] = bool(gemini_val)
+    copy["anthropic_configured"] = bool(claude_val)
     copy.pop("brave_api_key", None)
     copy.pop("mojeek_api_key", None)
+    copy.pop("gemini_api_key", None)
+    copy.pop("anthropic_api_key", None)
     return copy
 
 
@@ -265,7 +278,7 @@ def create_app(
             task.cancel()
 
     app = FastAPI(
-        title="FreeInternetSearchEngine — A free web search for schools, organizations, etc.",
+        title="Pizza Browser — A free web search for schools, organizations, etc.",
         version="1.0.0",
         lifespan=lifespan,
     )
@@ -578,7 +591,7 @@ def create_app(
         domain = (body.domain.strip().lower() if body and body.domain else None) or None
         crawler = WebCrawler(cfg.db_path)
         async with _httpx.AsyncClient(
-            headers={"User-Agent": "FreeInternetSearchEngineBot/1.0"},
+            headers={"User-Agent": "PizzaBrowserBot/1.0"},
             follow_redirects=True,
             timeout=8.0,
         ) as client:
@@ -661,6 +674,21 @@ def create_app(
             "db": db_ok,
             "scheduler_running": bool(getattr(scheduler, "_task", None)),
         }
+
+    @app.post("/api/ai/summarize")
+    async def api_ai_summarize(body: dict):
+        from app.ai_provider import summarize_results
+
+        query = str(body.get("query") or "").strip()
+        results = body.get("results") or []
+        if not query:
+            raise HTTPException(status_code=400, detail="Missing query.")
+        with get_connection(cfg.db_path) as conn:
+            policy = get_policy(conn, cfg)
+        check = SafeSearchEngine(policy).check_query(query)
+        if not check.allowed:
+            raise HTTPException(status_code=400, detail=check.reason or "Blocked by SafeSearch.")
+        return await summarize_results(query, results if isinstance(results, list) else [], policy)
 
     @app.post("/api/admin/tor/test", dependencies=[Depends(require_admin)])
     async def admin_test_tor_proxy():

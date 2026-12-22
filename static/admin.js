@@ -95,6 +95,16 @@
       ? `(Configured: ${p.mojeek_api_key_masked})`
       : "(Not configured)";
 
+    document.getElementById("ai-provider").value = p.ai_provider || "none";
+    document.getElementById("ollama-url").value = p.ollama_url || "http://127.0.0.1:11434";
+    document.getElementById("ollama-model").value = p.ollama_model || "llama3.2";
+    document.getElementById("gemini-status").textContent = p.gemini_configured
+      ? `(Configured: ${p.gemini_api_key_masked})`
+      : "(Not configured)";
+    document.getElementById("anthropic-status").textContent = p.anthropic_configured
+      ? `(Configured: ${p.anthropic_api_key_masked})`
+      : "(Not configured)";
+
     renderCrawlJobs(data.crawl_jobs || []);
   }
 
@@ -312,9 +322,9 @@
     }
 
     document.getElementById("preview-site-name").textContent =
-      p.site_name || "FreeInternetSearchEngine";
+      p.site_name || "Pizza Browser";
     document.getElementById("preview-hero-title").textContent =
-      p.hero_title || p.site_name || "FreeInternetSearchEngine";
+      p.hero_title || p.site_name || "Pizza Browser";
 
     const subEl = document.getElementById("preview-hero-subtitle");
     subEl.classList.toggle("hidden", !p.show_hero_subtitle);
@@ -474,6 +484,32 @@
       await loadAll();
     } else {
       showToast("Failed to save provider settings.", "blocked");
+    }
+  });
+
+  document.getElementById("ai-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      ai_provider: document.getElementById("ai-provider").value,
+      ollama_url: document.getElementById("ollama-url").value.trim(),
+      ollama_model: document.getElementById("ollama-model").value.trim(),
+    };
+    const geminiVal = document.getElementById("gemini-key").value.trim();
+    const claudeVal = document.getElementById("anthropic-key").value.trim();
+    if (geminiVal) payload.gemini_api_key = geminiVal;
+    if (claudeVal) payload.anthropic_api_key = claudeVal;
+
+    const resp = await adminFetch("/api/admin/policy", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    if (resp.ok) {
+      document.getElementById("gemini-key").value = "";
+      document.getElementById("anthropic-key").value = "";
+      showToast("AI Assistant settings saved.", "");
+      await loadAll();
+    } else {
+      showToast("Failed to save AI settings.", "blocked");
     }
   });
 

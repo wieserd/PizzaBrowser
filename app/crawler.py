@@ -28,7 +28,7 @@ from app.db import (
 )
 from app.safesearch import SafeSearchEngine, extract_domain
 
-USER_AGENT = "FreeInternetSearchEngineBot/1.0 (+https://github.com/wieserd/FreeInternetSearchEngine; SafeSearch crawler)"
+USER_AGENT = "PizzaBrowserBot/1.0 (+https://github.com/wieserd/PizzaBrowser; SafeSearch crawler)"
 MAX_HTML_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_SITEMAP_BYTES = 5 * 1024 * 1024  # 5 MB
 MAX_BODY_CHARS = 50_000

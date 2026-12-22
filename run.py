@@ -1,4 +1,4 @@
-"""Entrypoint to launch FreeInternetSearchEngine locally."""
+"""Entrypoint to launch Pizza Browser locally."""
 
 import uvicorn
 

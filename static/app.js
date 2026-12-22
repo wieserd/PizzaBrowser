@@ -263,6 +263,46 @@
       .join("");
 
     resultsList.innerHTML = cardsHtml;
+
+    const aiBtn = document.getElementById("ai-summarize-btn");
+    const aiBox = document.getElementById("ai-summary-box");
+    if (aiBox) {
+      aiBox.classList.add("hidden");
+      aiBox.textContent = "";
+    }
+    if (aiBtn) {
+      if (results.length > 0 && !data.blocked) {
+        aiBtn.classList.remove("hidden");
+        aiBtn.onclick = async () => {
+          aiBtn.disabled = true;
+          aiBox.className = "status-banner";
+          aiBox.textContent = "Summarizing results…";
+          aiBox.classList.remove("hidden");
+          try {
+            const resp = await fetch("/api/ai/summarize", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ query: data.query || input.value.trim(), results }),
+            });
+            const payload = await resp.json();
+            if (resp.ok && payload.status === "ok" && payload.summary) {
+              aiBox.className = "status-banner";
+              aiBox.textContent = payload.summary;
+            } else {
+              aiBox.className = "status-banner warn";
+              aiBox.textContent = payload.message || payload.detail || "AI summary unavailable.";
+            }
+          } catch (_err) {
+            aiBox.className = "status-banner warn";
+            aiBox.textContent = "Failed to reach AI summarize endpoint.";
+          } finally {
+            aiBtn.disabled = false;
+          }
+        };
+      } else {
+        aiBtn.classList.add("hidden");
+      }
+    }
   }
 
   async function executeSearch(query, pushUrl = true) {

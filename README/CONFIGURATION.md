@@ -16,7 +16,7 @@
 
 ## Independent Web Search Providers
 
-FreeInternetSearchEngine never depends on Google Search. You can switch providers at runtime from the **Admin Console** (`/admin` -> **Independent Web Index**) or via environment variables:
+Pizza Browser never depends on Google Search. You can switch providers at runtime from the **Admin Console** (`/admin` -> **Independent Web Index**) or via environment variables:
 
 | Provider | Key / URL Required | SafeSearch Parameter | Notes |
 |---|---|---|---|

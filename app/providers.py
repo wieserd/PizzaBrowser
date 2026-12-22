@@ -322,7 +322,7 @@ class WikipediaProvider:
             "format": "json",
             "utf8": "1",
         }
-        headers = {"User-Agent": "FreeInternetSearchEngine/1.0 (https://github.com/wieserd/FreeInternetSearchEngine)"}
+        headers = {"User-Agent": "PizzaBrowser/1.0 (https://github.com/wieserd/PizzaBrowser)"}
         try:
             async with httpx.AsyncClient(timeout=8.0, headers=headers) as client:
                 resp = await client.get(endpoint, params=params)
@@ -401,7 +401,7 @@ class ArxivProvider:
             "max_results": str(max(1, min(15, limit))),
             "sortBy": "relevance",
         }
-        headers = {"User-Agent": "FreeInternetSearchEngine/1.0 (https://github.com/wieserd/FreeInternetSearchEngine)"}
+        headers = {"User-Agent": "PizzaBrowser/1.0 (https://github.com/wieserd/PizzaBrowser)"}
         try:
             async with httpx.AsyncClient(
                 timeout=10.0, headers=headers, follow_redirects=True
@@ -518,7 +518,7 @@ class OpenAlexProvider:
         if clean_lang != "any":
             params["filter"] = f"language:{clean_lang}"
 
-        headers = {"User-Agent": "FreeInternetSearchEngine/1.0 (https://github.com/wieserd/FreeInternetSearchEngine)"}
+        headers = {"User-Agent": "PizzaBrowser/1.0 (https://github.com/wieserd/PizzaBrowser)"}
         try:
             async with httpx.AsyncClient(timeout=10.0, headers=headers) as client:
                 resp = await client.get(self.endpoint, params=params)
@@ -619,7 +619,7 @@ class PubMedProvider:
     async def search(
         self, query: str, limit: int = 8, lang: str = "any"
     ) -> ProviderResponse:
-        headers = {"User-Agent": "FreeInternetSearchEngine/1.0 (https://github.com/wieserd/FreeInternetSearchEngine)"}
+        headers = {"User-Agent": "PizzaBrowser/1.0 (https://github.com/wieserd/PizzaBrowser)"}
         try:
             async with httpx.AsyncClient(timeout=10.0, headers=headers) as client:
                 search_resp = await client.get(

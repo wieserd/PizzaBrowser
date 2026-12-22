@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
-  <title>FreeInternetSearchEngine — Free Web Search for Schools &amp; Organizations</title>
+  <title>Pizza Browser — Free Web Search for Schools &amp; Organizations</title>
   <link rel="stylesheet" href="/static/styles.css">
   <link id="fise-custom-css" rel="stylesheet" href="/api/branding/custom.css">
 </head>
@@ -15,7 +15,7 @@
     <a class="brand" href="/">
       <img id="brand-logo" class="brand-logo hidden" alt="">
       <span id="brand-mark" class="brand-mark" aria-hidden="true">F</span>
-      <span id="brand-name">FreeInternetSearchEngine</span>
+      <span id="brand-name">Pizza Browser</span>
     </a>
     <div class="topbar-badges">
       <span class="pill pill-safe" data-i18n="nav.safesearch_locked" data-i18n-title="nav.safesearch_title" title="SafeSearch is locked strictly at the server">
@@ -78,7 +78,7 @@
 
   <main id="main-content" class="main-wrap">
     <section id="hero" class="hero">
-      <h1 id="hero-title" data-i18n="hero.title">FreeInternetSearchEngine</h1>
+      <h1 id="hero-title" data-i18n="hero.title">Pizza Browser</h1>
       <p id="hero-subtitle" class="hero-subtitle" data-i18n="hero.subtitle">
         A free web search for schools, organizations, etc. Search your curated local index alongside independent web sources—with zero Google dependency and strict SafeSearch protection.
       </p>
@@ -128,13 +128,17 @@
 
     <section id="results-section" class="hidden" aria-live="polite">
       <div id="status-banner" class="status-banner hidden"></div>
-      <div id="results-meta" class="results-meta"></div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <div id="results-meta" class="results-meta"></div>
+        <button id="ai-summarize-btn" type="button" class="btn btn-sm hidden">✨ Summarize Results</button>
+      </div>
+      <div id="ai-summary-box" class="status-banner hidden" style="margin: 0.75rem 0; white-space: pre-wrap;"></div>
       <div id="results-list" class="results-list"></div>
     </section>
   </main>
 
   <footer class="footer">
-    <span id="footer-tagline" data-i18n="footer.tagline">FreeInternetSearchEngine &bull; A free web search for schools, organizations, etc.</span>
+    <span id="footer-tagline" data-i18n="footer.tagline">Pizza Browser &bull; A free web search for schools, organizations, etc.</span>
     <span id="footer-index-count" data-i18n="footer.ready">Curated index ready</span>
   </footer>
 

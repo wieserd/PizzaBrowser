@@ -19,7 +19,7 @@ pip install -r requirements.txt
 python3 run.py
 ```
 
-By default, FreeInternetSearchEngine listens on `http://127.0.0.1:8000`:
+By default, Pizza Browser listens on `http://127.0.0.1:8000`:
 
 - **Search UI**: `http://127.0.0.1:8000`
 - **Admin Console**: `http://127.0.0.1:8000/admin` (default dev PIN: `admin`)

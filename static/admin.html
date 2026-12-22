@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
-  <title>Admin Console — FreeInternetSearchEngine</title>
+  <title>Admin Console — Pizza Browser</title>
   <link rel="stylesheet" href="/static/styles.css">
   <link id="fise-custom-css" rel="stylesheet" href="/api/branding/custom.css">
 </head>
@@ -15,7 +15,7 @@
     <a class="brand" href="/">
       <img id="brand-logo" class="brand-logo hidden" alt="">
       <span id="brand-mark" class="brand-mark" aria-hidden="true">F</span>
-      <span id="brand-name">FreeInternetSearchEngine Admin</span>
+      <span id="brand-name">Pizza Browser Admin</span>
     </a>
     <div class="topbar-badges">
       <span class="pill pill-safe" data-i18n="nav.safesearch_short">SafeSearch Locked: ON</span>
@@ -129,7 +129,7 @@
         <div class="card">
           <h3>Privacy &amp; Cache Maintenance</h3>
           <p class="muted">
-            FreeInternetSearchEngine stores zero user IP addresses, zero user accounts, and zero individual search logs. Only aggregate counts and short-lived external query cache entries are retained.
+            Pizza Browser stores zero user IP addresses, zero user accounts, and zero individual search logs. Only aggregate counts and short-lived external query cache entries are retained.
           </p>
           <button id="clear-cache-btn" class="btn" type="button" data-i18n="admin.clear_cache">Clear External Search Cache</button>
         </div>
@@ -244,6 +244,43 @@
             <button id="test-provider-btn" class="btn" type="button" data-i18n="admin.test_provider">Test Provider Connection</button>
           </div>
           <div id="provider-test-result" class="status-banner hidden" style="margin-top: 1rem;"></div>
+        </form>
+
+        <form id="ai-form" class="card" style="margin-top: 1.25rem;">
+          <h2>Optional AI Assistant (Off by Default)</h2>
+          <p class="muted">
+            Plug in Google Gemini, Anthropic Claude, or a local Ollama server to power optional result summaries via <code>POST /api/ai/summarize</code>. Keys are stored server-side and masked.
+          </p>
+          <div class="form-grid">
+            <div class="field">
+              <label for="ai-provider">AI Provider</label>
+              <select id="ai-provider">
+                <option value="none">Disabled (Default)</option>
+                <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
+                <option value="claude">Anthropic Claude (claude-3-5-haiku)</option>
+                <option value="ollama">Ollama (Local)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ollama-model">Ollama Model</label>
+              <input id="ollama-model" type="text" placeholder="llama3.2">
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="gemini-key">Gemini API Key <span id="gemini-status" class="muted"></span></label>
+              <input id="gemini-key" type="password" placeholder="Leave blank to keep current key">
+            </div>
+            <div class="field">
+              <label for="anthropic-key">Claude API Key <span id="anthropic-status" class="muted"></span></label>
+              <input id="anthropic-key" type="password" placeholder="Leave blank to keep current key">
+            </div>
+            <div class="field">
+              <label for="ollama-url">Ollama Base URL</label>
+              <input id="ollama-url" type="url" placeholder="http://127.0.0.1:11434">
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit">Save AI Settings</button>
         </form>
       </div>
 
@@ -434,12 +471,12 @@
               <div style="display: flex; align-items: center; gap: 0.55rem; font-weight: 700;">
                 <img id="preview-logo-img" class="brand-logo hidden" alt="">
                 <span id="preview-mark" class="brand-mark" style="width: 28px; height: 28px; font-size: 0.85rem;">F</span>
-                <span id="preview-site-name">FreeInternetSearchEngine</span>
+                <span id="preview-site-name">Pizza Browser</span>
               </div>
               <span id="preview-privacy-pill" class="pill">No Ads &bull; No Tracking</span>
             </div>
             <div style="text-align: center; padding: 0.5rem 0;">
-              <strong id="preview-hero-title" style="font-size: 1.25rem;">FreeInternetSearchEngine</strong>
+              <strong id="preview-hero-title" style="font-size: 1.25rem;">Pizza Browser</strong>
               <p id="preview-hero-subtitle" class="muted" style="margin: 0.35rem 0 0.75rem;"></p>
               <div id="preview-searchbar" class="preview-searchbar">
                 <span class="muted">Search science, history, math, coding…</span>

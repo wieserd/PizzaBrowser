@@ -1,1 +1,1 @@
-"""Automated test suite for FreeInternetSearchEngine."""
+"""Automated test suite for Pizza Browser."""

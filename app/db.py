@@ -656,6 +656,11 @@ def update_policy(
         "allowlist_only_mode",
         "enable_onion",
         "tor_socks_proxy",
+        "ai_provider",
+        "gemini_api_key",
+        "anthropic_api_key",
+        "ollama_url",
+        "ollama_model",
         "default_search_mode",
         "force_local_only",
         "active_provider",
@@ -685,6 +690,11 @@ def update_policy(
             current[key] = cleaned
         elif key == "searxng_url":
             current[key] = str(value).strip().rstrip("/")
+        elif key == "ollama_url":
+            current[key] = str(value).strip().rstrip("/")
+        elif key == "ai_provider":
+            if value in ("none", "gemini", "claude", "ollama"):
+                current[key] = value
         elif key == "tor_socks_proxy":
             val = str(value).strip()
             if val and not val.lower().startswith(("socks5h://", "socks5://")):
@@ -764,7 +774,7 @@ def update_appearance(conn: sqlite3.Connection, patch: dict) -> dict:
         elif key in text_limits:
             cleaned = str(value).strip()[: text_limits[key]]
             if key == "site_name" and not cleaned:
-                cleaned = "FreeInternetSearchEngine"
+                cleaned = "Pizza Browser"
             if key == "brand_mark_text" and not cleaned:
                 cleaned = "F"
             current[key] = cleaned

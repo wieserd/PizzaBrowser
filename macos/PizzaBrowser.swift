@@ -119,6 +119,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
                 var env = ProcessInfo.processInfo.environment
                 env["SEARCH_ENGINE_HOST"] = "127.0.0.1"
                 env["SEARCH_ENGINE_PORT"] = "8000"
+                let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                let dbDir = appSupport.appendingPathComponent("PizzaBrowser", isDirectory: true)
+                try? FileManager.default.createDirectory(at: dbDir, withIntermediateDirectories: true)
+                env["SEARCH_ENGINE_DB_PATH"] = dbDir.appendingPathComponent("search_engine.db").path
                 proc.environment = env
                 proc.standardOutput = FileHandle.nullDevice
                 proc.standardError = FileHandle.nullDevice
