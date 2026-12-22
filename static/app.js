@@ -198,7 +198,10 @@
             : item.source_type === "academic"
             ? "academic"
             : "web";
-        const safeBadge = escapeHtml(item.source_label || "Web");
+        const isOnion = item.source_type === "onion" || String(item.domain || "").endsWith(".onion");
+        const safeBadge = isOnion
+          ? `🧅 ${escapeHtml(item.source_label || "Onion Web")}`
+          : escapeHtml(item.source_label || "Web");
         const snippetHtml = sanitizeSnippetHtml(item.snippet || "");
 
         const acad = item.academic || null;

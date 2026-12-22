@@ -155,6 +155,19 @@
             <input id="allowlist-only-mode" type="checkbox">
             <span><strong>Allowlist-Only Mode</strong> (Only allow crawling &amp; displaying results from Approved Educational Domains below)</span>
           </label>
+          <label class="checkbox-row">
+            <input id="enable-onion" type="checkbox">
+            <span><span aria-hidden="true">🧅</span> <strong>Enable .onion (Tor) Crawling</strong> (Off by default — routes v3 <code>.onion</code> crawl jobs through your Tor SOCKS5 proxy)</span>
+          </label>
+
+          <div class="field" style="margin-top: 0.75rem; max-width: 460px;">
+            <label for="tor-socks-proxy"><span aria-hidden="true">🧅</span> Tor SOCKS5 Proxy URL</label>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <input id="tor-socks-proxy" type="text" placeholder="socks5h://127.0.0.1:9050">
+              <button id="test-tor-btn" class="btn btn-sm" type="button" style="white-space: nowrap;">Test Tor Proxy</button>
+            </div>
+            <div id="tor-test-result" class="status-banner hidden" style="margin-top: 0.5rem;"></div>
+          </div>
 
           <div class="field" style="margin-top: 1rem; max-width: 300px;">
             <label for="default-search-mode">Default Search Mode</label>

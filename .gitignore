@@ -25,6 +25,12 @@ data/custom.css
 *.sqlite
 *.sqlite3
 
+# macOS / Swift build artifacts
+build/
+*.app/
+*.iconset/
+*.icns
+
 # OS & editor files
 .DS_Store
 .vscode/

@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import logging
 import secrets
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -58,6 +59,8 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 class PolicyUpdateRequest(BaseModel):
     allowlist_only_mode: bool | None = None
+    enable_onion: bool | None = None
+    tor_socks_proxy: str | None = None
     default_search_mode: Literal["hybrid", "local_only", "web_only", "academic"] | None = None
     force_local_only: bool | None = None
     active_provider: Literal[
@@ -237,8 +240,22 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        if cfg.admin_pin == "admin" and cfg.host not in ("127.0.0.1", "localhost", "::1"):
+            logging.getLogger("uvicorn.error").warning(
+                "SECURITY WARNING: Default admin PIN 'admin' is active while bound to %s. "
+                "Set SEARCH_ENGINE_ADMIN_PIN to a strong value.",
+                cfg.host,
+            )
         init_db(cfg.db_path, cfg)
         with get_connection(cfg.db_path) as conn:
+            conn.execute(
+                """
+                UPDATE crawl_jobs
+                SET status = 'failed',
+                    error_message = 'Interrupted by server restart'
+                WHERE status IN ('queued', 'running')
+                """
+            )
             seed_if_empty(conn)
         if start_scheduler:
             scheduler.start()
@@ -258,9 +275,32 @@ def create_app(
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-    def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
+    failed_admin_attempts: dict[str, list[float]] = {}
+    _MAX_ADMIN_FAILS = 5
+    _ADMIN_LOCKOUT_SECONDS = 60.0
+
+    def require_admin(
+        request: Request,
+        x_admin_token: str | None = Header(default=None),
+    ) -> None:
+        client_ip = request.client.host if request.client else "unknown"
+        now = time.monotonic()
+        recent = [
+            ts
+            for ts in failed_admin_attempts.get(client_ip, [])
+            if now - ts < _ADMIN_LOCKOUT_SECONDS
+        ]
+        if len(recent) >= _MAX_ADMIN_FAILS:
+            failed_admin_attempts[client_ip] = recent
+            raise HTTPException(
+                status_code=429,
+                detail="Too many failed admin PIN attempts. Try again in 60 seconds.",
+            )
         if not x_admin_token or not secrets.compare_digest(x_admin_token, cfg.admin_pin):
+            recent.append(now)
+            failed_admin_attempts[client_ip] = recent
             raise HTTPException(status_code=401, detail="Invalid or missing admin PIN.")
+        failed_admin_attempts.pop(client_ip, None)
 
     @app.get("/", include_in_schema=False)
     async def index_page():
@@ -408,12 +448,14 @@ def create_app(
     @app.post("/api/admin/crawl", dependencies=[Depends(require_admin)])
     async def admin_start_crawl(body: CrawlJobRequest):
         norm_seed = normalize_crawl_url(body.seed_url)
-        ssrf_ok, ssrf_err = is_safe_crawl_target(norm_seed)
-        if not ssrf_ok:
-            raise HTTPException(status_code=400, detail=ssrf_err)
 
         with get_connection(cfg.db_path) as conn:
             policy = get_policy(conn, cfg)
+            ssrf_ok, ssrf_err = is_safe_crawl_target(
+                norm_seed, allow_onion=bool(policy.get("enable_onion", False))
+            )
+            if not ssrf_ok:
+                raise HTTPException(status_code=400, detail=ssrf_err)
             safesearch = SafeSearchEngine(policy)
             url_ok = safesearch.check_url(norm_seed)
             if not url_ok.allowed:
@@ -470,12 +512,14 @@ def create_app(
     @app.post("/api/admin/schedules", dependencies=[Depends(require_admin)])
     async def admin_create_schedule(body: ScheduleCreateRequest):
         norm_seed = normalize_crawl_url(body.seed_url)
-        ssrf_ok, ssrf_err = is_safe_crawl_target(norm_seed)
-        if not ssrf_ok:
-            raise HTTPException(status_code=400, detail=ssrf_err)
 
         with get_connection(cfg.db_path) as conn:
             policy = get_policy(conn, cfg)
+            ssrf_ok, ssrf_err = is_safe_crawl_target(
+                norm_seed, allow_onion=bool(policy.get("enable_onion", False))
+            )
+            if not ssrf_ok:
+                raise HTTPException(status_code=400, detail=ssrf_err)
             safesearch = SafeSearchEngine(policy)
             url_ok = safesearch.check_url(norm_seed)
             if not url_ok.allowed:
@@ -590,6 +634,63 @@ def create_app(
                 "Cache-Control": "no-store",
             },
         )
+
+    @app.middleware("http")
+    async def security_headers_middleware(request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+            "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'",
+        )
+        return response
+
+    @app.get("/healthz")
+    async def healthz():
+        try:
+            with get_connection(cfg.db_path) as conn:
+                conn.execute("SELECT 1").fetchone()
+            db_ok = True
+        except Exception:
+            db_ok = False
+        return {
+            "status": "ok" if db_ok else "degraded",
+            "db": db_ok,
+            "scheduler_running": bool(getattr(scheduler, "_task", None)),
+        }
+
+    @app.post("/api/admin/tor/test", dependencies=[Depends(require_admin)])
+    async def admin_test_tor_proxy():
+        import httpx as _httpx
+
+        with get_connection(cfg.db_path) as conn:
+            policy = get_policy(conn, cfg)
+        proxy_url = str(policy.get("tor_socks_proxy") or cfg.tor_socks_proxy or "").strip()
+        if not proxy_url:
+            return {"status": "error", "message": "Tor SOCKS5 proxy URL is empty."}
+        try:
+            async with _httpx.AsyncClient(proxy=proxy_url, timeout=10.0) as client:
+                resp = await client.get("https://check.torproject.org/api/ip")
+                data = resp.json()
+                if data.get("IsTor"):
+                    return {"status": "ok", "message": f"Connected via Tor ({proxy_url})."}
+                return {
+                    "status": "warn",
+                    "message": f"Proxy responded via {proxy_url}, but IsTor=false.",
+                }
+        except ImportError:
+            return {
+                "status": "error",
+                "message": "SOCKS proxy support is not installed. Run: pip install 'httpx[socks]'",
+            }
+        except Exception as exc:
+            return {
+                "status": "error",
+                "message": f"Tor proxy check failed ({proxy_url}): {exc}",
+            }
 
     @app.get("/api/admin/branding", dependencies=[Depends(require_admin)])
     async def admin_get_branding():

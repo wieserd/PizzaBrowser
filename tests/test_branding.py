@@ -39,7 +39,7 @@ def test_public_branding_and_static_assets(tmp_path):
         pub = client.get("/api/branding")
         assert pub.status_code == 200
         app_cfg = pub.json()["appearance"]
-        assert app_cfg["primary_color"] == "#2563eb"
+        assert app_cfg["primary_color"] == "#d9381e"
         assert "custom_css" not in app_cfg
         assert app_cfg["has_custom_css"] is False
 
@@ -99,8 +99,8 @@ def test_admin_branding_update_validation_and_reset(tmp_path):
         # Reset restores defaults
         reset_resp = client.post("/api/admin/branding/reset", headers=headers)
         assert reset_resp.status_code == 200
-        assert reset_resp.json()["appearance"]["site_name"] == "FreeInternetSearchEngine"
-        assert reset_resp.json()["appearance"]["primary_color"] == "#2563eb"
+        assert reset_resp.json()["appearance"]["site_name"] == "Pizza Browser"
+        assert reset_resp.json()["appearance"]["primary_color"] == "#d9381e"
 
 
 def test_logo_upload_validation_serving_and_deletion(tmp_path):

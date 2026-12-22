@@ -163,6 +163,7 @@ class AppSettings:
     searxng_url: str
     host: str
     port: int
+    tor_socks_proxy: str = "socks5h://127.0.0.1:9050"
 
     @classmethod
     def from_env(cls, db_path_override: Path | str | None = None) -> "AppSettings":
@@ -177,6 +178,7 @@ class AppSettings:
             searxng_url=os.getenv("SEARXNG_URL", "").strip().rstrip("/"),
             host=os.getenv("SEARCH_ENGINE_HOST", "127.0.0.1"),
             port=int(os.getenv("SEARCH_ENGINE_PORT", "8000")),
+            tor_socks_proxy=os.getenv("TOR_SOCKS_PROXY", "socks5h://127.0.0.1:9050").strip(),
         )
 
 
@@ -194,6 +196,8 @@ def default_policy(settings: AppSettings) -> dict:
     return {
         "safesearch_locked": True,
         "allowlist_only_mode": False,
+        "enable_onion": False,
+        "tor_socks_proxy": settings.tor_socks_proxy,
         "default_search_mode": "hybrid",
         "force_local_only": False,
         "active_provider": initial_provider,
@@ -249,29 +253,29 @@ APPEARANCE_PRESETS: dict[str, dict[str, str]] = {
 def default_appearance() -> dict:
     """Return default no-code branding and appearance configuration."""
     return {
-        "site_name": "FreeInternetSearchEngine",
-        "page_title": "FreeInternetSearchEngine — Free Web Search for Schools & Organizations",
-        "hero_title": "FreeInternetSearchEngine",
-        "hero_subtitle": "",
-        "footer_text": "",
-        "brand_mark_text": "F",
+        "site_name": "Pizza Browser",
+        "page_title": "Pizza Browser — Simple & Private Web Search",
+        "hero_title": "Pizza Browser",
+        "hero_subtitle": "Fresh, fast, and private web search.",
+        "footer_text": "Pizza Browser — Zero tracking, zero ads.",
+        "brand_mark_text": "🍕",
         "logo_url": "",
-        "preset": "classic_blue",
-        "primary_color": "#2563eb",
-        "bg_color": "#f6f8fc",
+        "preset": "pizza_gold",
+        "primary_color": "#d9381e",
+        "bg_color": "#fff8e7",
         "surface_color": "#ffffff",
-        "link_color": "#1e40af",
-        "corner_style": "rounded",
+        "link_color": "#b45309",
+        "corner_style": "pill",
         "density": "comfortable",
         "show_quick_topics": True,
         "show_privacy_badges": True,
         "show_hero_subtitle": True,
         "quick_topics": [
-            "Photosynthesis",
-            "arXiv",
+            "Pizza Margherita",
             "Solar System",
-            "Pythagorean Theorem",
-            "How the Internet Works",
+            "Wikipedia",
+            "Python Tutorial",
+            "arXiv",
         ],
         "custom_css": "",
     }

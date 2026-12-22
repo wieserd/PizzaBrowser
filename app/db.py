@@ -654,6 +654,8 @@ def update_policy(
     current = get_policy(conn, settings)
     allowed_keys = {
         "allowlist_only_mode",
+        "enable_onion",
+        "tor_socks_proxy",
         "default_search_mode",
         "force_local_only",
         "active_provider",
@@ -683,6 +685,13 @@ def update_policy(
             current[key] = cleaned
         elif key == "searxng_url":
             current[key] = str(value).strip().rstrip("/")
+        elif key == "tor_socks_proxy":
+            val = str(value).strip()
+            if val and not val.lower().startswith(("socks5h://", "socks5://")):
+                raise ValueError("tor_socks_proxy must start with socks5h:// or socks5://")
+            current[key] = val
+        elif key == "enable_onion":
+            current[key] = bool(value)
         elif key == "cache_ttl_seconds":
             current[key] = max(0, min(86400, int(value)))
         elif key == "default_search_mode":

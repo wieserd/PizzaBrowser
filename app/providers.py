@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import os
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -512,7 +513,7 @@ class OpenAlexProvider:
         params = {
             "search": query,
             "per-page": str(max(1, min(15, limit))),
-            "mailto": "freeinternetsearchengine@example.org",
+            "mailto": os.getenv("OPENALEX_MAILTO", "freeinternetsearchengine@example.org"),
         }
         if clean_lang != "any":
             params["filter"] = f"language:{clean_lang}"

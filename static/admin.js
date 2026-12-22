@@ -78,6 +78,8 @@
     const p = data.policy;
     document.getElementById("force-local-only").checked = Boolean(p.force_local_only);
     document.getElementById("allowlist-only-mode").checked = Boolean(p.allowlist_only_mode);
+    document.getElementById("enable-onion").checked = Boolean(p.enable_onion);
+    document.getElementById("tor-socks-proxy").value = p.tor_socks_proxy || "socks5h://127.0.0.1:9050";
     document.getElementById("default-search-mode").value = p.default_search_mode || "hybrid";
     document.getElementById("allowed-domains").value = (p.allowed_domains || []).join("\n");
     document.getElementById("blocked-domains").value = (p.blocked_domains || []).join("\n");
@@ -430,6 +432,8 @@
     const payload = {
       force_local_only: document.getElementById("force-local-only").checked,
       allowlist_only_mode: document.getElementById("allowlist-only-mode").checked,
+      enable_onion: document.getElementById("enable-onion").checked,
+      tor_socks_proxy: document.getElementById("tor-socks-proxy").value.trim(),
       default_search_mode: document.getElementById("default-search-mode").value,
       allowed_domains: linesToList(document.getElementById("allowed-domains").value),
       blocked_domains: linesToList(document.getElementById("blocked-domains").value),
@@ -470,6 +474,23 @@
       await loadAll();
     } else {
       showToast("Failed to save provider settings.", "blocked");
+    }
+  });
+
+  document.getElementById("test-tor-btn").addEventListener("click", async () => {
+    const box = document.getElementById("tor-test-result");
+    box.className = "status-banner";
+    box.textContent = "Testing Tor proxy…";
+    box.classList.remove("hidden");
+
+    const resp = await adminFetch("/api/admin/tor/test", { method: "POST" });
+    if (resp.ok) {
+      const data = await resp.json();
+      box.className = `status-banner ${data.status === "ok" ? "" : data.status === "warn" ? "warn" : "blocked"}`;
+      box.textContent = data.message || "Done.";
+    } else {
+      box.className = "status-banner blocked";
+      box.textContent = "Tor proxy test failed.";
     }
   });
 

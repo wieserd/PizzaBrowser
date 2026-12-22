@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import gzip
 import ipaddress
+import re
 import socket
 import xml.etree.ElementTree as ET
 from collections import deque
@@ -32,6 +33,12 @@ MAX_HTML_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_SITEMAP_BYTES = 5 * 1024 * 1024  # 5 MB
 MAX_BODY_CHARS = 50_000
 DEAD_HTTP_STATUSES = (404, 410)
+_ONION_V3_RE = re.compile(r"^[a-z2-7]{56}\.onion$")
+
+
+def is_onion_host(host: str) -> bool:
+    """Return True if host ends with .onion."""
+    return (host or "").strip().lower().endswith(".onion")
 
 
 @dataclass
@@ -65,7 +72,12 @@ def _is_forbidden_ip(ip_str: str) -> bool:
     )
 
 
-def is_safe_crawl_target(url: str, *, allow_private_hosts: bool = False) -> tuple[bool, str]:
+def is_safe_crawl_target(
+    url: str,
+    *,
+    allow_private_hosts: bool = False,
+    allow_onion: bool = False,
+) -> tuple[bool, str]:
     """Validate URL scheme and guard against SSRF into local/private network addresses."""
     parsed = urlparse(url.strip())
     if parsed.scheme.lower() not in ("http", "https"):
@@ -76,6 +88,13 @@ def is_safe_crawl_target(url: str, *, allow_private_hosts: bool = False) -> tupl
         return False, "Missing hostname in URL."
 
     if allow_private_hosts:
+        return True, ""
+
+    if is_onion_host(host):
+        if not allow_onion:
+            return False, "Onion (.onion) crawling is disabled in Settings."
+        if not _ONION_V3_RE.match(host):
+            return False, f"Invalid v3 .onion hostname '{host}'."
         return True, ""
 
     if host in ("localhost", "localhost.localdomain") or host.endswith(
@@ -105,6 +124,21 @@ def is_safe_crawl_target(url: str, *, allow_private_hosts: bool = False) -> tupl
             return False, f"Hostname '{host}' resolves to a restricted IP address."
 
     return True, ""
+
+
+async def is_safe_crawl_target_async(
+    url: str,
+    *,
+    allow_private_hosts: bool = False,
+    allow_onion: bool = False,
+) -> tuple[bool, str]:
+    """Async wrapper for is_safe_crawl_target to avoid blocking the event loop on DNS."""
+    return await asyncio.to_thread(
+        is_safe_crawl_target,
+        url,
+        allow_private_hosts=allow_private_hosts,
+        allow_onion=allow_onion,
+    )
 
 
 def normalize_crawl_url(url: str) -> str:
@@ -262,10 +296,14 @@ class WebCrawler:
         db_path: Path | str,
         *,
         allow_private_hosts: bool = False,
+        allow_onion: bool = False,
+        tor_socks_proxy: str = "socks5h://127.0.0.1:9050",
         crawl_delay_seconds: float = 0.35,
     ) -> None:
         self.db_path = db_path
         self.allow_private_hosts = allow_private_hosts
+        self.allow_onion = allow_onion
+        self.tor_socks_proxy = tor_socks_proxy
         self.crawl_delay_seconds = crawl_delay_seconds
         self._robots_cache: dict[str, RobotFileParser | None] = {}
         self._robots_text_cache: dict[str, str] = {}
@@ -468,10 +506,15 @@ class WebCrawler:
             update_crawl_job(conn, job_id, status="running")
 
         safesearch = SafeSearchEngine(policy)
+        effective_allow_onion = self.allow_onion or bool(policy.get("enable_onion", False))
+        effective_proxy = str(policy.get("tor_socks_proxy") or self.tor_socks_proxy or "").strip()
+        is_onion_seed = is_onion_host(seed_domain)
 
         # Validate seed URL against SSRF & SafeSearch
-        ssrf_ok, ssrf_err = is_safe_crawl_target(
-            seed_norm, allow_private_hosts=self.allow_private_hosts
+        ssrf_ok, ssrf_err = await is_safe_crawl_target_async(
+            seed_norm,
+            allow_private_hosts=self.allow_private_hosts,
+            allow_onion=effective_allow_onion,
         )
         if not ssrf_ok:
             with get_connection(self.db_path) as conn:
@@ -508,11 +551,44 @@ class WebCrawler:
 
         owns_client = client is None
         if owns_client:
-            client = httpx.AsyncClient(
-                headers={"User-Agent": USER_AGENT},
-                follow_redirects=True,
-                timeout=10.0,
-            )
+            client_kwargs: dict = {
+                "headers": {"User-Agent": USER_AGENT},
+                "follow_redirects": True,
+                "timeout": 30.0 if is_onion_seed else 10.0,
+            }
+            if is_onion_seed and effective_proxy:
+                client_kwargs["proxy"] = effective_proxy
+
+            async def _validate_redirect(response: httpx.Response) -> None:
+                if response.is_redirect and "location" in response.headers:
+                    next_url = str(response.url.join(response.headers["location"]))
+                    ok, reason = await is_safe_crawl_target_async(
+                        next_url,
+                        allow_private_hosts=self.allow_private_hosts,
+                        allow_onion=effective_allow_onion,
+                    )
+                    if not ok:
+                        raise httpx.RequestError(
+                            f"Blocked unsafe redirect: {reason}",
+                            request=response.request,
+                        )
+
+            client_kwargs["event_hooks"] = {"response": [_validate_redirect]}
+            try:
+                client = httpx.AsyncClient(**client_kwargs)
+            except ImportError as exc:
+                err_msg = (
+                    "SOCKS proxy support is not installed. Run: pip install 'httpx[socks]'"
+                )
+                with get_connection(self.db_path) as conn:
+                    update_crawl_job(
+                        conn,
+                        job_id,
+                        status="failed",
+                        error_message=err_msg,
+                        finished_at=utc_now_iso(),
+                    )
+                return {"status": "failed", "error": f"{err_msg} ({exc})"}
 
         try:
             if use_sitemap or is_direct_sitemap:
@@ -535,8 +611,10 @@ class WebCrawler:
                 visited.add(current_url)
 
                 # SSRF + SafeSearch URL check
-                target_ok, _ = is_safe_crawl_target(
-                    current_url, allow_private_hosts=self.allow_private_hosts
+                target_ok, _ = await is_safe_crawl_target_async(
+                    current_url,
+                    allow_private_hosts=self.allow_private_hosts,
+                    allow_onion=effective_allow_onion,
                 )
                 if not target_ok:
                     pages_skipped += 1
@@ -573,8 +651,10 @@ class WebCrawler:
                     continue
 
                 final_url = normalize_crawl_url(str(resp.url))
-                final_ok, _ = is_safe_crawl_target(
-                    final_url, allow_private_hosts=self.allow_private_hosts
+                final_ok, _ = await is_safe_crawl_target_async(
+                    final_url,
+                    allow_private_hosts=self.allow_private_hosts,
+                    allow_onion=effective_allow_onion,
                 )
                 if not final_ok:
                     pages_skipped += 1
@@ -623,8 +703,8 @@ class WebCrawler:
                         description=page.description,
                         headings=page.headings,
                         body=page.body,
-                        category="Crawled Web",
-                        source_type="crawled",
+                        category="Onion Web" if is_onion_host(page.domain) else "Crawled Web",
+                        source_type="onion" if is_onion_host(page.domain) else "crawled",
                         http_status=resp.status_code,
                     )
                     pages_indexed += 1
