@@ -1,7 +1,7 @@
 import Cocoa
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var serverProcess: Process?
@@ -11,9 +11,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.mediaTypesRequiringUserActionForPlayback = .all
         webView = WKWebView(frame: .zero, configuration: config)
+        if #available(macOS 13.3, *) {
+            webView.isInspectable = false
+        }
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
+        installBuiltInAdBlocker()
 
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1120, height: 760),
@@ -35,10 +42,94 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         return true
     }
 
+    private func installBuiltInAdBlocker() {
+        let rules = """
+        [
+          {
+            "trigger": { "url-filter": ".*(doubleclick\\.net|googlesyndication\\.com|googleadservices\\.com|google-analytics\\.com|googletagmanager\\.com|facebook\\.net|adservice\\.google\\.|adnxs\\.com|taboola\\.com|outbrain\\.com|criteo\\.com|pubmatic\\.com|rubiconproject\\.com|scorecardresearch\\.com|hotjar\\.com|mixpanel\\.com|segment\\.io).*" },
+            "action": { "type": "block" }
+          }
+        ]
+        """
+        WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "PizzaBrowserAdBlocker",
+            encodedContentRuleList: rules
+        ) { [weak self] list, _ in
+            guard let list = list else { return }
+            DispatchQueue.main.async {
+                self?.webView.configuration.userContentController.add(list)
+            }
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        // Block popups / window.open() automatically
+        return nil
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationResponse: WKNavigationResponse,
+        decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+    ) {
+        // Block automatic downloads inside the embedded WebView
+        if navigationResponse.canShowMIMEType {
+            decisionHandler(.allow)
+        } else {
+            decisionHandler(.cancel)
+        }
+    }
+
+    @available(macOS 12.0, *)
+    func webView(
+        _ webView: WKWebView,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
+        decisionHandler: @escaping (WKPermissionDecision) -> Void
+    ) {
+        // Always deny camera and microphone access
+        decisionHandler(.deny)
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         if let proc = serverProcess, proc.isRunning {
             proc.terminate()
             proc.waitUntilExit()
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = navigationAction.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        let scheme = (url.scheme ?? "").lowercased()
+        // Allow initial local HTML loading strings
+        if scheme == "about" {
+            decisionHandler(.allow)
+            return
+        }
+        // Block unsafe schemes (file://, javascript:, data:, etc.)
+        guard scheme == "http" || scheme == "https" else {
+            decisionHandler(.cancel)
+            return
+        }
+        // Keep local Pizza Browser backend inside the app; open external sites in default browser
+        if let host = url.host?.lowercased(), host == "127.0.0.1" || host == "localhost" {
+            decisionHandler(.allow)
+        } else {
+            NSWorkspace.shared.open(url)
+            decisionHandler(.cancel)
         }
     }
 

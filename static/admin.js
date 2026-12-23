@@ -79,6 +79,7 @@
     document.getElementById("force-local-only").checked = Boolean(p.force_local_only);
     document.getElementById("allowlist-only-mode").checked = Boolean(p.allowlist_only_mode);
     document.getElementById("enable-onion").checked = Boolean(p.enable_onion);
+    document.getElementById("route-providers-via-tor").checked = Boolean(p.route_providers_via_tor);
     document.getElementById("tor-socks-proxy").value = p.tor_socks_proxy || "socks5h://127.0.0.1:9050";
     document.getElementById("default-search-mode").value = p.default_search_mode || "hybrid";
     document.getElementById("allowed-domains").value = (p.allowed_domains || []).join("\n");
@@ -443,6 +444,7 @@
       force_local_only: document.getElementById("force-local-only").checked,
       allowlist_only_mode: document.getElementById("allowlist-only-mode").checked,
       enable_onion: document.getElementById("enable-onion").checked,
+      route_providers_via_tor: document.getElementById("route-providers-via-tor").checked,
       tor_socks_proxy: document.getElementById("tor-socks-proxy").value.trim(),
       default_search_mode: document.getElementById("default-search-mode").value,
       allowed_domains: linesToList(document.getElementById("allowed-domains").value),

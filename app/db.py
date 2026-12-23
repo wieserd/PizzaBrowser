@@ -655,6 +655,7 @@ def update_policy(
     allowed_keys = {
         "allowlist_only_mode",
         "enable_onion",
+        "route_providers_via_tor",
         "tor_socks_proxy",
         "ai_provider",
         "gemini_api_key",
@@ -701,6 +702,8 @@ def update_policy(
                 raise ValueError("tor_socks_proxy must start with socks5h:// or socks5://")
             current[key] = val
         elif key == "enable_onion":
+            current[key] = bool(value)
+        elif key == "route_providers_via_tor":
             current[key] = bool(value)
         elif key == "cache_ttl_seconds":
             current[key] = max(0, min(86400, int(value)))

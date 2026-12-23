@@ -197,6 +197,7 @@ def default_policy(settings: AppSettings) -> dict:
         "safesearch_locked": True,
         "allowlist_only_mode": False,
         "enable_onion": False,
+        "route_providers_via_tor": False,
         "tor_socks_proxy": settings.tor_socks_proxy,
         "ai_provider": "none",
         "gemini_api_key": "",

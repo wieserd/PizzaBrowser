@@ -60,6 +60,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 class PolicyUpdateRequest(BaseModel):
     allowlist_only_mode: bool | None = None
     enable_onion: bool | None = None
+    route_providers_via_tor: bool | None = None
     tor_socks_proxy: str | None = None
     ai_provider: Literal["none", "gemini", "claude", "ollama"] | None = None
     gemini_api_key: str | None = None

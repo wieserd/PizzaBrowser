@@ -14,9 +14,9 @@ Pizza Browser combines a native **macOS Swift (`WKWebView`) wrapper** with a sel
 | 🔍 **Google-Independent Search** | Brave, Mojeek, SearXNG, Wikipedia, and Simple Wikipedia |
 | 📚 **Academic Search** | Live **arXiv**, **OpenAlex**, and **PubMed** with PDF links & citations |
 | 🕷️ **Local FTS5 Index & Crawler** | Polite `robots.txt`/`sitemap.xml` crawler with BM25 ranking |
-| 🧅 **Opt-In Tor / `.onion`** | Off by default; toggle in `/admin` with built-in proxy test |
+| 🧅 **Opt-In Tor / `.onion`** | Off by default; route `.onion` crawls & search/AI providers via Tor (`SOCKS5h`) |
 | ✨ **Optional AI Summaries** | Off by default; plug in Gemini, Claude, or local Ollama in `/admin` |
-| 🛡️ **SafeSearch & Hardening** | Server-locked filtering, CSP headers, SSRF guards & PIN rate limiting |
+| 🛡️ **SafeSearch & Hardening** | Built-in ad/tracker & popup blocker, no auto-downloads, CSP, SSRF guards & PIN lockout |
 | 🎨 **Branding & Accessibility** | No-code themes, light/dark/high-contrast, dyslexia mode & 4 languages |
 | 🔒 **Zero Tracking** | No accounts, no IP logging, no search history, no ads |
 
@@ -48,6 +48,7 @@ swiftc -O macos/PizzaBrowser.swift -o "build/Pizza Browser.app/Contents/MacOS/Pi
 | [Configuration & Providers](README/CONFIGURATION.md) | `SEARCH_ENGINE_*` environment variables, external providers, and caching |
 | [Architecture & Crawler](README/ARCHITECTURE.md) | Hybrid search flow, SQLite FTS5 ranking, `WebCrawler`, and project layout |
 | [SafeSearch & Privacy](README/SAFESEARCH_AND_PRIVACY.md) | Multi-layer SafeSearch filtering and zero-tracking guarantees |
+| [Security Policy](SECURITY.md) | Vulnerability reporting, `WKWebView` hardening, and automated security checks |
 | [API & Admin Console](README/API_AND_ADMIN.md) | Public and PIN-protected REST endpoints and Admin Console features |
 
 ## License

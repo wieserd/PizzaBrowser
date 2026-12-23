@@ -42,6 +42,9 @@ async def summarize_results(
         }
 
     prompt = _build_prompt(query, results)
+    use_tor = bool(policy.get("route_providers_via_tor", False))
+    tor_proxy = str(policy.get("tor_socks_proxy") or "").strip() or None
+    proxy = tor_proxy if use_tor else None
 
     if provider == "gemini":
         api_key = str(policy.get("gemini_api_key") or "").strip()
@@ -55,7 +58,7 @@ async def summarize_results(
         url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
         payload = {"contents": [{"parts": [{"text": prompt}]}]}
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
+            async with httpx.AsyncClient(timeout=20.0, proxy=proxy) as client:
                 resp = await client.post(url, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
@@ -90,7 +93,7 @@ async def summarize_results(
             "messages": [{"role": "user", "content": prompt}],
         }
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
+            async with httpx.AsyncClient(timeout=20.0, proxy=proxy) as client:
                 resp = await client.post(
                     "https://api.anthropic.com/v1/messages", headers=headers, json=payload
                 )

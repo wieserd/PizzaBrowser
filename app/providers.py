@@ -77,6 +77,14 @@ class NoneProvider:
         )
 
 
+def resolve_provider_proxy(policy: dict | None) -> str | None:
+    """Return the configured Tor SOCKS5 proxy URL when provider Tor routing is enabled."""
+    if not policy or not policy.get("route_providers_via_tor"):
+        return None
+    proxy = str(policy.get("tor_socks_proxy") or "").strip()
+    return proxy or None
+
+
 class BraveSearchProvider:
     """Brave Search independent index with safesearch=strict enforced."""
 
@@ -84,8 +92,9 @@ class BraveSearchProvider:
     label = PROVIDER_LABELS["brave"]
     endpoint = "https://api.search.brave.com/res/v1/web/search"
 
-    def __init__(self, api_key: str) -> None:
+    def __init__(self, api_key: str, proxy: str | None = None) -> None:
         self.api_key = api_key.strip()
+        self.proxy = proxy
 
     async def search(
         self, query: str, limit: int = 10, lang: str = "any"
@@ -112,7 +121,7 @@ class BraveSearchProvider:
         if clean_lang != "any":
             params["search_lang"] = clean_lang
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with httpx.AsyncClient(timeout=8.0, proxy=self.proxy) as client:
                 resp = await client.get(self.endpoint, headers=headers, params=params)
                 resp.raise_for_status()
                 payload = resp.json()
@@ -158,8 +167,9 @@ class MojeekSearchProvider:
     label = PROVIDER_LABELS["mojeek"]
     endpoint = "https://api.mojeek.com/search"
 
-    def __init__(self, api_key: str) -> None:
+    def __init__(self, api_key: str, proxy: str | None = None) -> None:
         self.api_key = api_key.strip()
+        self.proxy = proxy
 
     async def search(
         self, query: str, limit: int = 10, lang: str = "any"
@@ -183,7 +193,7 @@ class MojeekSearchProvider:
         if clean_lang != "any":
             params["lb"] = clean_lang
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with httpx.AsyncClient(timeout=8.0, proxy=self.proxy) as client:
                 resp = await client.get(self.endpoint, params=params)
                 resp.raise_for_status()
                 payload = resp.json()
@@ -228,8 +238,9 @@ class SearXNGProvider:
     name = "searxng"
     label = PROVIDER_LABELS["searxng"]
 
-    def __init__(self, base_url: str) -> None:
+    def __init__(self, base_url: str, proxy: str | None = None) -> None:
         self.base_url = base_url.strip().rstrip("/")
+        self.proxy = proxy
 
     async def search(
         self, query: str, limit: int = 10, lang: str = "any"
@@ -252,7 +263,7 @@ class SearXNGProvider:
         if clean_lang != "any":
             params["language"] = clean_lang
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with httpx.AsyncClient(timeout=8.0, proxy=self.proxy) as client:
                 resp = await client.get(f"{self.base_url}/search", params=params)
                 resp.raise_for_status()
                 payload = resp.json()
@@ -294,8 +305,9 @@ class SearXNGProvider:
 class WikipediaProvider:
     """Free, zero-key Wikimedia Search API provider (Wikipedia or Simple Wikipedia)."""
 
-    def __init__(self, simple: bool = False) -> None:
+    def __init__(self, simple: bool = False, proxy: str | None = None) -> None:
         self.simple = simple
+        self.proxy = proxy
         self.name = "simple_wikipedia" if simple else "wikipedia"
         self.label = PROVIDER_LABELS[self.name]
         self.host = "simple.wikipedia.org" if simple else "en.wikipedia.org"
@@ -324,7 +336,7 @@ class WikipediaProvider:
         }
         headers = {"User-Agent": "PizzaBrowser/1.0 (https://github.com/wieserd/PizzaBrowser)"}
         try:
-            async with httpx.AsyncClient(timeout=8.0, headers=headers) as client:
+            async with httpx.AsyncClient(timeout=8.0, headers=headers, proxy=self.proxy) as client:
                 resp = await client.get(endpoint, params=params)
                 resp.raise_for_status()
                 payload = resp.json()
@@ -792,20 +804,21 @@ def get_provider(
 ) -> SearchProvider:
     """Instantiate the active independent search provider from policy + env."""
     name = (provider_override or policy.get("active_provider") or "wikipedia").strip()
+    proxy = resolve_provider_proxy(policy)
     if name == "brave":
         key = str(policy.get("brave_api_key") or settings.brave_api_key or "").strip()
-        return BraveSearchProvider(key)
+        return BraveSearchProvider(key, proxy=proxy)
     if name == "mojeek":
         key = str(policy.get("mojeek_api_key") or settings.mojeek_api_key or "").strip()
-        return MojeekSearchProvider(key)
+        return MojeekSearchProvider(key, proxy=proxy)
     if name == "searxng":
         url = str(policy.get("searxng_url") or settings.searxng_url or "").strip()
-        return SearXNGProvider(url)
+        return SearXNGProvider(url, proxy=proxy)
     if name == "simple_wikipedia":
-        return WikipediaProvider(simple=True)
+        return WikipediaProvider(simple=True, proxy=proxy)
     if name == "none":
         return NoneProvider()
-    return WikipediaProvider(simple=False)
+    return WikipediaProvider(simple=False, proxy=proxy)
 
 
 async def test_provider_connection(
