@@ -11,9 +11,9 @@ Pizza Browser combines a native **macOS Swift (`WKWebView`) wrapper** with a sel
 | Feature | What it does |
 |---|---|
 | 🍕 **Native macOS App** | Lightweight Swift `WKWebView` wrapper with zero cookies/cache on disk |
-| 🔍 **Google-Independent Search** | Brave, Mojeek, SearXNG, Wikipedia, and Simple Wikipedia |
+| 🔍 **Google-Independent Search** | Brave, Mojeek, SearXNG, Wikipedia (+ shared `httpx` pool & auto-fallback) |
 | 📚 **Academic Search** | Live **arXiv**, **OpenAlex**, and **PubMed** with PDF links & citations |
-| 🕷️ **Local FTS5 Index & Crawler** | Polite `robots.txt`/`sitemap.xml` crawler with BM25 ranking |
+| 🕷️ **Local FTS5 Index & Crawler** | Polite `robots.txt`/`Crawl-delay`/sitemap crawler, `sha256` dedup & BM25 ranking |
 | 🧅 **Opt-In Tor / `.onion`** | Off by default; route `.onion` crawls & search/AI providers via Tor (`SOCKS5h`) |
 | ✨ **Optional AI Summaries** | Off by default; plug in Gemini, Claude, or local Ollama in `/admin` |
 | 🛡️ **SafeSearch & Hardening** | Built-in ad/tracker & popup blocker, no auto-downloads, CSP, SSRF guards & PIN lockout |

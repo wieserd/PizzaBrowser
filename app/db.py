@@ -476,7 +476,7 @@ def search_local_index_smart(
                 WHERE {site_sql}
                 ORDER BY p.id DESC
                 LIMIT ? OFFSET ?
-                """,
+                """,  # nosec B608 — parameterized values, static site_sql clauses
                 (*site_params, limit, offset),
             ).fetchall()
             return {
@@ -1051,7 +1051,7 @@ def update_crawl_schedule(
     if filtered:
         cols = ", ".join(f"{k} = ?" for k in filtered.keys())
         vals = list(filtered.values()) + [schedule_id]
-        conn.execute(f"UPDATE crawl_schedules SET {cols} WHERE id = ?", vals)
+        conn.execute(f"UPDATE crawl_schedules SET {cols} WHERE id = ?", vals)  # nosec B608 — whitelisted cols, parameterized vals
     return get_crawl_schedule(conn, schedule_id)
 
 
@@ -1080,7 +1080,7 @@ def update_crawl_job(conn: sqlite3.Connection, job_id: int, **fields) -> None:
         return
     cols = ", ".join(f"{k} = ?" for k in fields.keys())
     vals = list(fields.values()) + [job_id]
-    conn.execute(f"UPDATE crawl_jobs SET {cols} WHERE id = ?", vals)
+    conn.execute(f"UPDATE crawl_jobs SET {cols} WHERE id = ?", vals)  # nosec B608 — whitelisted cols, parameterized vals
 
 
 def get_crawl_job(conn: sqlite3.Connection, job_id: int) -> dict | None:

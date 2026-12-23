@@ -277,6 +277,9 @@ def create_app(
         await scheduler.stop()
         for task in list(background_tasks):
             task.cancel()
+        from app.providers import close_shared_client
+
+        await close_shared_client()
 
     app = FastAPI(
         title="Pizza Browser — A free web search for schools, organizations, etc.",
@@ -290,14 +293,13 @@ def create_app(
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     failed_admin_attempts: dict[str, list[float]] = {}
+    admin_sessions: dict[str, float] = {}
     _MAX_ADMIN_FAILS = 5
     _ADMIN_LOCKOUT_SECONDS = 60.0
+    _ADMIN_SESSION_COOKIE = "pizza_admin_session"
+    _ADMIN_SESSION_TTL = 7200.0
 
-    def require_admin(
-        request: Request,
-        x_admin_token: str | None = Header(default=None),
-    ) -> None:
-        client_ip = request.client.host if request.client else "unknown"
+    def _check_admin_rate_limit(client_ip: str) -> list[float]:
         now = time.monotonic()
         recent = [
             ts
@@ -310,11 +312,56 @@ def create_app(
                 status_code=429,
                 detail="Too many failed admin PIN attempts. Try again in 60 seconds.",
             )
+        return recent
+
+    def require_admin(
+        request: Request,
+        x_admin_token: str | None = Header(default=None),
+    ) -> None:
+        now = time.monotonic()
+        cookie_tok = request.cookies.get(_ADMIN_SESSION_COOKIE)
+        if cookie_tok:
+            exp = admin_sessions.get(cookie_tok, 0.0)
+            if exp > now:
+                return
+            admin_sessions.pop(cookie_tok, None)
+
+        client_ip = request.client.host if request.client else "unknown"
+        recent = _check_admin_rate_limit(client_ip)
         if not x_admin_token or not secrets.compare_digest(x_admin_token, cfg.admin_pin):
             recent.append(now)
             failed_admin_attempts[client_ip] = recent
             raise HTTPException(status_code=401, detail="Invalid or missing admin PIN.")
         failed_admin_attempts.pop(client_ip, None)
+
+    @app.post("/api/admin/login")
+    async def admin_login(request: Request, response: Response, body: dict):
+        client_ip = request.client.host if request.client else "unknown"
+        recent = _check_admin_rate_limit(client_ip)
+        pin = str(body.get("pin") or "")
+        if not pin or not secrets.compare_digest(pin, cfg.admin_pin):
+            recent.append(time.monotonic())
+            failed_admin_attempts[client_ip] = recent
+            raise HTTPException(status_code=401, detail="Invalid admin PIN.")
+        failed_admin_attempts.pop(client_ip, None)
+        token = secrets.token_urlsafe(32)
+        admin_sessions[token] = time.monotonic() + _ADMIN_SESSION_TTL
+        response.set_cookie(
+            key=_ADMIN_SESSION_COOKIE,
+            value=token,
+            httponly=True,
+            samesite="strict",
+            max_age=int(_ADMIN_SESSION_TTL),
+        )
+        return {"authenticated": True}
+
+    @app.post("/api/admin/logout")
+    async def admin_logout(request: Request, response: Response):
+        cookie_tok = request.cookies.get(_ADMIN_SESSION_COOKIE)
+        if cookie_tok:
+            admin_sessions.pop(cookie_tok, None)
+        response.delete_cookie(key=_ADMIN_SESSION_COOKIE)
+        return {"authenticated": False}
 
     @app.get("/", include_in_schema=False)
     async def index_page():

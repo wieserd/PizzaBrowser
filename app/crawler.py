@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import gzip
+import hashlib
 import ipaddress
 import re
 import socket
-import xml.etree.ElementTree as ET
+import time
+import defusedxml.ElementTree as ET
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
@@ -307,6 +309,7 @@ class WebCrawler:
         self.crawl_delay_seconds = crawl_delay_seconds
         self._robots_cache: dict[str, RobotFileParser | None] = {}
         self._robots_text_cache: dict[str, str] = {}
+        self._last_request_at: dict[str, float] = {}
 
     async def _get_robots(
         self, client: httpx.AsyncClient, origin: str
@@ -548,6 +551,7 @@ class WebCrawler:
 
         queue: deque[tuple[str, int]] = deque()
         visited: set[str] = set()
+        seen_content_hashes: set[str] = set()
 
         owns_client = client is None
         if owns_client:
@@ -632,8 +636,23 @@ class WebCrawler:
                     pages_skipped += 1
                     continue
 
-                if pages_crawled > 0 and self.crawl_delay_seconds > 0:
-                    await asyncio.sleep(self.crawl_delay_seconds)
+                if pages_crawled > 0:
+                    robots_delay = 0.0
+                    if rp is not None:
+                        try:
+                            rd = rp.crawl_delay(USER_AGENT)
+                            if rd is not None:
+                                robots_delay = max(0.0, min(10.0, float(rd)))
+                        except Exception:
+                            robots_delay = 0.0
+                    effective_delay = max(self.crawl_delay_seconds, robots_delay)
+                    if effective_delay > 0:
+                        last_ts = self._last_request_at.get(origin)
+                        if last_ts is not None:
+                            wait_s = effective_delay - (time.monotonic() - last_ts)
+                            if wait_s > 0:
+                                await asyncio.sleep(wait_s)
+                self._last_request_at[origin] = time.monotonic()
 
                 try:
                     resp = await client.get(current_url)
@@ -671,6 +690,16 @@ class WebCrawler:
                     continue
 
                 page = extract_page_data(final_url, resp.text)
+
+                # Skip exact duplicate content within the crawl job
+                if page.body:
+                    content_hash = hashlib.sha256(
+                        " ".join(page.body.lower().split()).encode("utf-8")
+                    ).hexdigest()
+                    if content_hash in seen_content_hashes:
+                        pages_skipped += 1
+                        continue
+                    seen_content_hashes.add(content_hash)
 
                 # SafeSearch content inspection BEFORE storing in index
                 content_check = safesearch.check_content(

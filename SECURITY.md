@@ -27,7 +27,9 @@ Pizza Browser is designed to keep its attack surface minimal and fail closed:
   - Server-locked SafeSearch across queries, URLs, meta tags, and content.
   - SSRF protection with async DNS resolution and per-hop redirect validation.
   - Security headers: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
-  - Admin PIN brute-force rate limiting (5 failures → 60s lockout).
+  - Admin PIN brute-force rate limiting (5 failures → 60s lockout) and `HttpOnly; SameSite=Strict` session cookies (`/api/admin/login`, `/api/admin/logout`).
+  - Hardened XML parsing via `defusedxml` for sitemaps and arXiv feeds (prevents XML entity/DoS attacks).
+  - Exact pinned dependency versions in `requirements.txt`.
   - Optional Tor `SOCKS5h` proxy routing for both `.onion` crawls and external search/AI providers (`route_providers_via_tor`).
   - High-risk features (`.onion` Tor crawling, AI summarization, remote binding) are **off by default**.
 

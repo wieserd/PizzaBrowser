@@ -220,8 +220,28 @@ class SearchService:
                     resp: ProviderResponse = await provider.search(
                         external_query, limit=limit, lang=clean_lang
                     )
+                    # Automatic fallback to Wikipedia if primary web provider fails/unconfigured
+                    if (
+                        resp.status in ("error", "unconfigured")
+                        and effective_mode != "academic"
+                        and provider.name not in ("wikipedia", "simple_wikipedia", "none")
+                    ):
+                        fallback = get_provider(
+                            policy, self.settings, provider_override="wikipedia"
+                        )
+                        fb_resp = await fallback.search(
+                            external_query, limit=limit, lang=clean_lang
+                        )
+                        if fb_resp.status == "ok":
+                            resp = fb_resp
+                            active_provider_name = fallback.name
+                            active_provider_label = f"{fallback.label} (fallback)"
+                            provider_message = (
+                                f"Primary provider unavailable; showing {fallback.label} fallback."
+                            )
                     provider_status = resp.status
-                    provider_message = resp.message
+                    if not provider_message:
+                        provider_message = resp.message
                     raw_web = resp.results
                     if resp.status == "ok" and ttl > 0:
                         with get_connection(self.db_path) as conn:

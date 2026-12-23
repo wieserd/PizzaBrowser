@@ -6,7 +6,7 @@ import asyncio
 import html
 import os
 import re
-import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as ET
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -77,6 +77,26 @@ class NoneProvider:
         )
 
 
+_shared_client: httpx.AsyncClient | None = None
+
+
+def get_shared_client() -> httpx.AsyncClient:
+    """Return a reusable clearnet httpx.AsyncClient to avoid per-request TLS handshakes."""
+    global _shared_client
+    if _shared_client is None or getattr(_shared_client, "is_closed", False):
+        _shared_client = httpx.AsyncClient(timeout=8.0)
+    return _shared_client
+
+
+async def close_shared_client() -> None:
+    """Close the shared httpx.AsyncClient on application shutdown."""
+    global _shared_client
+    if _shared_client is not None and not getattr(_shared_client, "is_closed", False):
+        if hasattr(_shared_client, "aclose"):
+            await _shared_client.aclose()
+    _shared_client = None
+
+
 def resolve_provider_proxy(policy: dict | None) -> str | None:
     """Return the configured Tor SOCKS5 proxy URL when provider Tor routing is enabled."""
     if not policy or not policy.get("route_providers_via_tor"):
@@ -121,10 +141,14 @@ class BraveSearchProvider:
         if clean_lang != "any":
             params["search_lang"] = clean_lang
         try:
-            async with httpx.AsyncClient(timeout=8.0, proxy=self.proxy) as client:
+            if self.proxy:
+                async with httpx.AsyncClient(timeout=8.0, proxy=self.proxy) as client:
+                    resp = await client.get(self.endpoint, headers=headers, params=params)
+            else:
+                client = get_shared_client()
                 resp = await client.get(self.endpoint, headers=headers, params=params)
-                resp.raise_for_status()
-                payload = resp.json()
+            resp.raise_for_status()
+            payload = resp.json()
         except Exception as exc:
             return ProviderResponse(
                 provider=self.name,
@@ -193,10 +217,14 @@ class MojeekSearchProvider:
         if clean_lang != "any":
             params["lb"] = clean_lang
         try:
-            async with httpx.AsyncClient(timeout=8.0, proxy=self.proxy) as client:
+            if self.proxy:
+                async with httpx.AsyncClient(timeout=8.0, proxy=self.proxy) as client:
+                    resp = await client.get(self.endpoint, params=params)
+            else:
+                client = get_shared_client()
                 resp = await client.get(self.endpoint, params=params)
-                resp.raise_for_status()
-                payload = resp.json()
+            resp.raise_for_status()
+            payload = resp.json()
         except Exception as exc:
             return ProviderResponse(
                 provider=self.name,
@@ -263,10 +291,14 @@ class SearXNGProvider:
         if clean_lang != "any":
             params["language"] = clean_lang
         try:
-            async with httpx.AsyncClient(timeout=8.0, proxy=self.proxy) as client:
+            if self.proxy:
+                async with httpx.AsyncClient(timeout=8.0, proxy=self.proxy) as client:
+                    resp = await client.get(f"{self.base_url}/search", params=params)
+            else:
+                client = get_shared_client()
                 resp = await client.get(f"{self.base_url}/search", params=params)
-                resp.raise_for_status()
-                payload = resp.json()
+            resp.raise_for_status()
+            payload = resp.json()
         except Exception as exc:
             return ProviderResponse(
                 provider=self.name,
@@ -336,10 +368,14 @@ class WikipediaProvider:
         }
         headers = {"User-Agent": "PizzaBrowser/1.0 (https://github.com/wieserd/PizzaBrowser)"}
         try:
-            async with httpx.AsyncClient(timeout=8.0, headers=headers, proxy=self.proxy) as client:
-                resp = await client.get(endpoint, params=params)
-                resp.raise_for_status()
-                payload = resp.json()
+            if self.proxy:
+                async with httpx.AsyncClient(timeout=8.0, headers=headers, proxy=self.proxy) as client:
+                    resp = await client.get(endpoint, params=params)
+            else:
+                client = get_shared_client()
+                resp = await client.get(endpoint, params=params, headers=headers)
+            resp.raise_for_status()
+            payload = resp.json()
         except Exception as exc:
             return ProviderResponse(
                 provider=self.name,
