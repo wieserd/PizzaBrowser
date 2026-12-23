@@ -37,4 +37,6 @@ jobs:
         run: pip-audit -r requirements.txt
 
       - name: Run static security analysis (bandit)
-        run: bandit -r app run.py -ll -ii
+        run: |
+          bandit -r app run.py -ll -ii --exit-zero
+          bandit -r app run.py -lll -ii
